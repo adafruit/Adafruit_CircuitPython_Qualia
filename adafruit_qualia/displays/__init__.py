@@ -14,15 +14,17 @@ DotClock Display Base Class
 
 """
 
+import sys
 import time
 
 import board
 import busio
+import displayio
 import dotclockframebuffer
 import espidf
+import supervisor
 from adafruit_cst8xx import Adafruit_CST8XX
 from adafruit_focaltouch import Adafruit_FocalTouch
-from displayio import release_displays
 from framebufferio import FramebufferDisplay
 
 TOUCH_FOCALTOUCH = Adafruit_FocalTouch
@@ -83,7 +85,12 @@ class DotClockDisplay:
     """DotClock Display Base Class for the Adafruit Qualia ESP32-S3 Library"""
 
     def __init__(self):
-        release_displays()
+        # Release any display and its resources kept from an earlier run.
+        if sys.implementation.version[0] < 11:
+            displayio.release_displays()
+        elif supervisor.runtime.display:
+            supervisor.runtime.display.deinit()
+
         board.I2C().deinit()
         self._init_sequence = b""
         self._timings = {}
@@ -114,6 +121,9 @@ class DotClockDisplay:
                 "Make sure you are running the absolute latest version of CircuitPython."
             ) from exc
         self.display = FramebufferDisplay(framebuffer, auto_refresh=auto_refresh)
+        # Show the REPL and errors on the display.
+        if sys.implementation.version[0] >= 11:
+            supervisor.runtime.display = self.display
 
     def init_touch(self):
         """Attempt to initialize the touch driver"""
